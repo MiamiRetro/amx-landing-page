@@ -13,6 +13,7 @@ import { handleWaitlistButton, handleWaitlistSubmit, WAITLIST_BUTTON, WAITLIST_M
 import { LanguageRoles } from "./roles.js";
 import { parseHosts, VerifyNudge } from "./nudge.js";
 import { ImageGate } from "./image-gate.js";
+import { WeeklyTip } from "./weekly-tip.js";
 import { PartnerLimit } from "./partner.js";
 import { handlePickerButton, PICKER_PREFIX } from "./picker.js";
 import { providerFromSpec, Translator } from "./translate/index.js";
@@ -99,6 +100,8 @@ async function main() {
       await partner.load().catch((e) => log.warn("partner posts load failed", errInfo(e)));
       const pl = partner;
       setInterval(() => void pl.load().catch((e) => log.warn("partner posts load failed", errInfo(e))), 60_000).unref();
+      // Every Monday 20:00 Bangkok: "Show All Channels" + "we never DM first" in each general, replacing last week's (JT, 7 Dec).
+      if (process.env.WEEKLY_TIP?.trim() !== "off") new WeeklyTip(guild, db, groups).start();
       // Unverified members get steered to the Verify button in general (JT, 5 Nov). VERIFY_NUDGE=off turns it off.
       if (process.env.VERIFY_NUDGE?.trim() !== "off") nudge = new VerifyNudge({ guild, db, groups, roles, funnel, hosts: parseHosts(process.env.VERIFY_NUDGE_HOSTS) });
       // Unverified members' pictures in general: trading charts stay, the rest goes; both get a Verify card (JT, 8 Nov).

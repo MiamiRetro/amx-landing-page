@@ -123,11 +123,11 @@ export function startHereSections(opts: { helpDeskUrl: string }): { name: CardNa
       text(
         [
           "**Start here**",
-          "\ud83c\uddec\ud83c\udde7 \ud83c\uddea\ud83c\uddfa  Europe and the UK \u2192 Bybit or Blofin",
+          "\ud83c\uddea\ud83c\uddfa  Europe \u2192 Blofin or Bybit",
           "\ud83c\uddf0\ud83c\uddf7  \ud55c\uad6d \u2192 Bybit, Blofin or MEXC",
           "\ud83c\uddee\ud83c\udde9  Indonesia \u2192 Bybit, Blofin, MEXC or Toobit",
           "\ud83c\uddef\ud83c\uddf5  \u65e5\u672c \u2192 Bybit, Blofin, MEXC or Toobit",
-          "\ud83c\udf0d  Anywhere else \u2192 any of them, Bybit is the easiest start",
+          "\ud83c\udf0d  Anywhere else \u2192 any of them, Blofin is the fastest start (no ID check)",
         ].join("\n"),
       ),
       text(
@@ -135,13 +135,13 @@ export function startHereSections(opts: { helpDeskUrl: string }): { name: CardNa
           "**Who can open an account**",
           "",
           "**Bybit**  \u00b7  ID check required",
-          "\ud83c\uddec\ud83c\udde7 \ud83c\uddea\ud83c\uddfa \ud83c\uddef\ud83c\uddf5 \ud83c\uddf0\ud83c\uddf7 \ud83c\uddee\ud83c\udde9",
+          "\ud83c\uddea\ud83c\uddfa \ud83c\uddef\ud83c\uddf5 \ud83c\uddf0\ud83c\uddf7 \ud83c\uddee\ud83c\udde9",
           "",
           "**Bitget**  \u00b7  ID check required",
-          "\ud83c\uddec\ud83c\udde7 \ud83c\uddee\ud83c\udde9",
+          "\ud83c\uddee\ud83c\udde9",
           "",
           "**Blofin**  \u00b7  no ID check, futures open at signup",
-          "\ud83c\uddec\ud83c\udde7 \ud83c\uddea\ud83c\uddfa \ud83c\uddef\ud83c\uddf5 \ud83c\uddf0\ud83c\uddf7 \ud83c\uddee\ud83c\udde9",
+          "\ud83c\uddea\ud83c\uddfa \ud83c\uddef\ud83c\uddf5 \ud83c\uddf0\ud83c\uddf7 \ud83c\uddee\ud83c\udde9",
           "",
           "**MEXC**  \u00b7  no ID check, futures open at signup  \u00b7  *coming soon*",
           "\ud83c\uddea\ud83c\uddfa \ud83c\uddef\ud83c\uddf5 \ud83c\uddf0\ud83c\uddf7 \ud83c\uddee\ud83c\udde9",
@@ -150,13 +150,13 @@ export function startHereSections(opts: { helpDeskUrl: string }): { name: CardNa
           "\ud83c\uddea\ud83c\uddfa \ud83c\uddef\ud83c\uddf5 \ud83c\uddf0\ud83c\uddf7 \ud83c\uddee\ud83c\udde9",
         ].join("\n"),
       ),
-      text("-# \ud83c\uddfa\ud83c\uddf8 \ud83c\udde8\ud83c\udde6  **United States and Canada:** every exchange above excludes US and Canadian residents in its own terms. We are working on a home for you."),
+      text("-# \ud83c\uddfa\ud83c\uddf8 \ud83c\udde8\ud83c\udde6 \ud83c\uddec\ud83c\udde7  **United States, Canada and the UK:** the exchanges above don't offer crypto futures to residents here, so please don't sign up from these countries. We are working on a home for you."),
       text("-# Availability changes, and each exchange's own terms are the last word on who may open an account. Check before you sign up. Affiliate links."),
     )
     .addActionRowComponents(
       row(
-        link("Bitget", "https://partner.bitget.com/bg/G91HYQ", E.Bitget),
         link("Blofin", "https://partner.blofin.com/d/BLKBox", E.Blofin),
+        link("Bitget", "https://partner.bitget.com/bg/G91HYQ", E.Bitget),
         link("Bybit", "https://partner.bybit.com/b/90136", E.Bybit),
         // Placeholders until the affiliate links exist.
         new ButtonBuilder().setStyle(ButtonStyle.Secondary).setLabel("MEXC \u00b7 soon").setCustomId("placeholder:mexc").setDisabled(true),

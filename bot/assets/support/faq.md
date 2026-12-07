@@ -239,11 +239,11 @@ sign-up links.
 Also asked: best exchange, which exchange is easiest, recommend an exchange, which exchange works in my country
 Pick by where you live:
 - Europe (EU), Japan or Hong Kong: Blofin. Bybit serves the EU through a separate company, Bybit EU, that our links don't cover; Bitget doesn't accept Japan, Hong Kong, France, Germany or Austria; Bybit has stopped taking new users in Japan.
-- The UK, Russia, Kazakhstan, Thailand or Malaysia: Bybit or Blofin (Bitget doesn't accept these).
+- Russia, Kazakhstan, Thailand or Malaysia: Blofin or Bybit (Bitget doesn't accept these).
 - India or the United Arab Emirates: Bybit or Bitget (Blofin doesn't accept these).
 - Belarus: Bybit.
 - Uzbekistan: Bitget or Blofin.
-- Anywhere else (for example Korea, Indonesia, Vietnam, Turkey, Brazil, Latin America, Taiwan): any of them; Bybit is the easiest start.
+- Anywhere else (for example Korea, Indonesia, Vietnam, Turkey, Brazil, Latin America, Taiwan): any of them; Blofin is the fastest start (no ID check).
 Blofin needs no ID check; Bybit and Bitget need one.
 Country not listed here? Check the exchange's sign-up page for your country.
 Mods: from each exchange's own terms as of 21 Oct 2026 (Bybit Service Restricted Countries, Bitget Terms of Use "Prohibited Countries", Blofin Terms of Use "Restricted Location"). Recheck before changing.
@@ -269,8 +269,10 @@ they are live. There is no date yet.
 Also asked: USA, US, Canada, American, I'm in the US, not available in my region, my country isn't supported, region not supported
 Our partner exchanges aren't available in every region yet, so we can't verify
 accounts from there for now. We're working on it, and we'll announce it here
-as soon as there's an option for you.
-Mods: none of the partner exchanges accept the US, Canada, Singapore or mainland China (their own terms, 21 Oct 2026). Answer without naming countries, and never suggest getting around that.
+as soon as there's an option for you. Tap "My country isn't listed" under
+the exchange buttons in the server guide to join the waitlist, so we know
+where people need one.
+Mods: none of the partner exchanges accept the US, Canada, Singapore or mainland China (their own terms, 21 Oct 2026). We also don't point UK members to the partner exchanges: UK rules bar selling crypto derivatives to retail (Dec 2026). Answer without naming countries, and never suggest getting around that.
 
 ## Can I use a VPN to sign up?
 Also asked: VPN, my country is blocked, restricted region

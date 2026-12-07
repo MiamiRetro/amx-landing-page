@@ -9,6 +9,7 @@ import { Mirror } from "./mirror/mirror.js";
 import { remapForTarget } from "./mirror/render.js";
 import { Semaphore } from "./mirror/queue.js";
 import { Funnel, InviteTracker } from "./funnel.js";
+import { handleWaitlistButton, handleWaitlistSubmit, WAITLIST_BUTTON, WAITLIST_MODAL } from "./waitlist.js";
 import { LanguageRoles } from "./roles.js";
 import { parseHosts, VerifyNudge } from "./nudge.js";
 import { ImageGate } from "./image-gate.js";
@@ -238,6 +239,12 @@ async function main() {
     }
     if (i.isButton() && i.customId.startsWith(SUPPORT_PREFIX) && i.inCachedGuild() && support) {
       return void support.onButton(i).catch((e) => log.error("support button failed", errInfo(e)));
+    }
+    if (i.isButton() && i.customId === WAITLIST_BUTTON) {
+      return void handleWaitlistButton(i).catch((e) => log.error("waitlist button failed", errInfo(e)));
+    }
+    if (i.isModalSubmit() && i.customId === WAITLIST_MODAL) {
+      return void handleWaitlistSubmit(i, { funnel }).catch((e) => log.error("waitlist submit failed", errInfo(e)));
     }
     if (verify) {
       const v = verify, r = roles;

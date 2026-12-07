@@ -53,9 +53,9 @@ const FIELD_UID = "uid";
 
 const signupRow = () =>
   new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Bitget").setURL(EXCHANGE_SIGNUP.bitget),
-    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Blofin").setURL(EXCHANGE_SIGNUP.blofin),
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Blofin · no ID check").setURL(EXCHANGE_SIGNUP.blofin),
     new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Bybit").setURL(EXCHANGE_SIGNUP.bybit),
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Bitget").setURL(EXCHANGE_SIGNUP.bitget),
   );
 
 type PanelText = { title: string; body: string[]; bitcoin: string[]; button: string; note: string };
@@ -501,7 +501,9 @@ async function reply(res: Awaited<ReturnType<VerifyService["verify"]>>, member: 
           "",
           `**The account was not opened through our link.** The server only opens for accounts that signed up under BLKBöX. If you already had a ${label} account, or you signed up somewhere else, it will not show up for us and we cannot let you in on it.`,
           "",
-          `Open a fresh account through the button below, then come back and verify that UID. If you think this is a mistake, ask in help-desk and we will look it up with you.`,
+          "**Fastest fix: open a Blofin account through the first button below.** No ID check, about two minutes, and you can keep using your other account too. Then come back and verify the new Blofin UID.",
+          "",
+          "If you think this is a mistake, ask in help-desk and we will look it up with you.",
         ].join("\n"),
         components: [signupRow()],
         files: uidGuide(),

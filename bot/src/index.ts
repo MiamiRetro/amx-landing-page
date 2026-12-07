@@ -9,16 +9,18 @@ import { Mirror } from "./mirror/mirror.js";
 import { remapForTarget } from "./mirror/render.js";
 import { Semaphore } from "./mirror/queue.js";
 import { Funnel, InviteTracker } from "./funnel.js";
+import { handleWaitlistButton, handleWaitlistSubmit, WAITLIST_BUTTON, WAITLIST_MODAL } from "./waitlist.js";
 import { LanguageRoles } from "./roles.js";
 import { parseHosts, VerifyNudge } from "./nudge.js";
 import { ImageGate } from "./image-gate.js";
+import { PartnerLimit } from "./partner.js";
 import { handlePickerButton, PICKER_PREFIX } from "./picker.js";
 import { providerFromSpec, Translator } from "./translate/index.js";
 import { InfographicLocalizer, infographicsEnabled } from "./infographic/index.js";
 import { buildProviders } from "./verify/providers/index.js";
 import { buildBackendVerifiers } from "./verify/providers/backend.js";
 import { VerifyService } from "./verify/service.js";
-import { handleVerifyButton, handleVerifySubmit, VERIFY_BUTTON, VERIFY_MODAL } from "./verify/panel.js";
+import { handleAddUidButton, handleAddUidSubmit, handleVerifyButton, handleVerifySubmit, VERIFY_ADD_BUTTON, VERIFY_ADD_MODAL, VERIFY_BUTTON, VERIFY_MODAL } from "./verify/panel.js";
 import { checkProviders, HealthWatch } from "./verify/health.js";
 import { VipTracker } from "./vip/tracker.js";
 import { FlagshipWatch } from "./flagship.js";
@@ -67,6 +69,7 @@ async function main() {
   let roles: LanguageRoles | null = null;
   let nudge: VerifyNudge | null = null;
   let gate: ImageGate | null = null;
+  let partner: PartnerLimit | null = null;
   let verify: VerifyService | null = null;
   let vip: VipTracker | null = null;
   let invites: InviteTracker | null = null;
@@ -86,11 +89,16 @@ async function main() {
       await guild.roles.fetch();
       groups = new GroupIndex(db, guildId);
       await groups.reload();
-      mirror = new Mirror({ guild, db, groups, translator, botUserId: c.user.id, applicationId: c.application.id, infographics, hold: (m) => gate?.take(m) ?? false });
+      mirror = new Mirror({ guild, db, groups, translator, botUserId: c.user.id, applicationId: c.application.id, infographics, hold: (m) => (partner?.take(m) ?? false) || (gate?.take(m) ?? false) });
       mirror.paused = groups.groups.length > 0 && groups.groups.every((g) => g.paused);
 
       roles = new LanguageRoles(guild, db, funnel);
       await roles.load();
+      // Partner reps post in announcements once a week; a second post inside the week is removed (JT, 7 Dec).
+      partner = new PartnerLimit(guild, db, groups);
+      await partner.load().catch((e) => log.warn("partner posts load failed", errInfo(e)));
+      const pl = partner;
+      setInterval(() => void pl.load().catch((e) => log.warn("partner posts load failed", errInfo(e))), 60_000).unref();
       // Unverified members get steered to the Verify button in general (JT, 5 Nov). VERIFY_NUDGE=off turns it off.
       if (process.env.VERIFY_NUDGE?.trim() !== "off") nudge = new VerifyNudge({ guild, db, groups, roles, funnel, hosts: parseHosts(process.env.VERIFY_NUDGE_HOSTS) });
       // Unverified members' pictures in general: trading charts stay, the rest goes; both get a Verify card (JT, 8 Nov).
@@ -210,6 +218,8 @@ async function main() {
   client.on(Events.MessageCreate, (m) => {
     // An unverified member's picture waits for review before it is mirrored or bridged; the gate sends its own card.
     if (gate?.take(m)) return;
+    // A partner rep's second announcement inside the week is removed before anything copies it.
+    if (partner?.take(m)) return;
     mirror?.onCreate(m);
     telegram?.onDiscordCreate(m);
     void support?.onMessage(m).catch((e) => log.error("support message failed", errInfo(e)));
@@ -239,10 +249,23 @@ async function main() {
     if (i.isButton() && i.customId.startsWith(SUPPORT_PREFIX) && i.inCachedGuild() && support) {
       return void support.onButton(i).catch((e) => log.error("support button failed", errInfo(e)));
     }
+    if (i.isButton() && i.customId === WAITLIST_BUTTON) {
+      return void handleWaitlistButton(i).catch((e) => log.error("waitlist button failed", errInfo(e)));
+    }
+    if (i.isModalSubmit() && i.customId === WAITLIST_MODAL) {
+      return void handleWaitlistSubmit(i, { funnel }).catch((e) => log.error("waitlist submit failed", errInfo(e)));
+    }
     if (verify) {
       const v = verify, r = roles;
+      const uidsOf = (userId: string) => db.uidsOf(guildId, userId);
       if (i.isButton() && i.customId === VERIFY_BUTTON) {
-        return void handleVerifyButton(i, { verify: v, roles: r, funnel }).catch((e) => log.error("verify button failed", errInfo(e)));
+        return void handleVerifyButton(i, { verify: v, roles: r, funnel, uidsOf }).catch((e) => log.error("verify button failed", errInfo(e)));
+      }
+      if (i.isButton() && i.customId === VERIFY_ADD_BUTTON) {
+        return void handleAddUidButton(i, { verify: v, roles: r }).catch((e) => log.error("add uid button failed", errInfo(e)));
+      }
+      if (i.isModalSubmit() && i.customId === VERIFY_ADD_MODAL) {
+        return void handleAddUidSubmit(i, { verify: v, roles: r, memberRoleId: r.memberRoleId(), funnel, uidsOf, helpDeskId: (lang) => db.getSetting(guildId, `support_channel:${lang}`) }).catch((e) => log.error("add uid modal failed", errInfo(e)));
       }
       if (i.isModalSubmit() && i.customId === VERIFY_MODAL) {
         return void handleVerifySubmit(i, { verify: v, roles: r, memberRoleId: r.memberRoleId(), funnel, helpDeskId: (lang) => db.getSetting(guildId, `support_channel:${lang}`) }).catch((e) => log.error("verify modal failed", errInfo(e)));

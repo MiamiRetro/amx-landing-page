@@ -18,6 +18,7 @@ import {
 import { PICKER_PREFIX } from "./picker.js";
 import { notifyButton, NOTIFY_TEXT } from "./notify.js";
 import { VERIFY_BUTTON } from "./verify/panel.js";
+import { waitlistButton } from "./waitlist.js";
 import type { Lang } from "./config.js";
 import { guideText } from "./i18n/guide.js";
 
@@ -158,11 +159,14 @@ export function startHereMessages(opts: { helpDeskUrl: string; picker?: boolean;
     .addMediaGalleryComponents(banner("exchanges.png"))
     .addActionRowComponents(
       row(
+        // Same order as the tiles in exchanges.png just above.
         link("Bitget", "https://partner.bitget.com/bg/G91HYQ", E.Bitget),
         link("Blofin", "https://partner.blofin.com/d/BLKBox", E.Blofin),
         link("Bybit", "https://partner.bybit.com/b/90136", E.Bybit),
       ),
     )
+    .addTextDisplayComponents(text(t.waitlistNote))
+    .addActionRowComponents(row(waitlistButton(t.waitlistButton)))
     .addSeparatorComponents(divider())
     .addTextDisplayComponents(text(`${t.step3Title}\n${t.step3Body}\n${t.step3Note}`))
     .addActionRowComponents(

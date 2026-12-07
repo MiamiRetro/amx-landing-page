@@ -13,6 +13,7 @@ import { handleWaitlistButton, handleWaitlistSubmit, WAITLIST_BUTTON, WAITLIST_M
 import { LanguageRoles } from "./roles.js";
 import { parseHosts, VerifyNudge } from "./nudge.js";
 import { ImageGate } from "./image-gate.js";
+import { PartnerLimit } from "./partner.js";
 import { handlePickerButton, PICKER_PREFIX } from "./picker.js";
 import { providerFromSpec, Translator } from "./translate/index.js";
 import { InfographicLocalizer, infographicsEnabled } from "./infographic/index.js";
@@ -68,6 +69,7 @@ async function main() {
   let roles: LanguageRoles | null = null;
   let nudge: VerifyNudge | null = null;
   let gate: ImageGate | null = null;
+  let partner: PartnerLimit | null = null;
   let verify: VerifyService | null = null;
   let vip: VipTracker | null = null;
   let invites: InviteTracker | null = null;
@@ -87,11 +89,16 @@ async function main() {
       await guild.roles.fetch();
       groups = new GroupIndex(db, guildId);
       await groups.reload();
-      mirror = new Mirror({ guild, db, groups, translator, botUserId: c.user.id, applicationId: c.application.id, infographics, hold: (m) => gate?.take(m) ?? false });
+      mirror = new Mirror({ guild, db, groups, translator, botUserId: c.user.id, applicationId: c.application.id, infographics, hold: (m) => (partner?.take(m) ?? false) || (gate?.take(m) ?? false) });
       mirror.paused = groups.groups.length > 0 && groups.groups.every((g) => g.paused);
 
       roles = new LanguageRoles(guild, db, funnel);
       await roles.load();
+      // Partner reps post in announcements once a week; a second post inside the week is removed (JT, 7 Dec).
+      partner = new PartnerLimit(guild, db, groups);
+      await partner.load().catch((e) => log.warn("partner posts load failed", errInfo(e)));
+      const pl = partner;
+      setInterval(() => void pl.load().catch((e) => log.warn("partner posts load failed", errInfo(e))), 60_000).unref();
       // Unverified members get steered to the Verify button in general (JT, 5 Nov). VERIFY_NUDGE=off turns it off.
       if (process.env.VERIFY_NUDGE?.trim() !== "off") nudge = new VerifyNudge({ guild, db, groups, roles, funnel, hosts: parseHosts(process.env.VERIFY_NUDGE_HOSTS) });
       // Unverified members' pictures in general: trading charts stay, the rest goes; both get a Verify card (JT, 8 Nov).
@@ -211,6 +218,8 @@ async function main() {
   client.on(Events.MessageCreate, (m) => {
     // An unverified member's picture waits for review before it is mirrored or bridged; the gate sends its own card.
     if (gate?.take(m)) return;
+    // A partner rep's second announcement inside the week is removed before anything copies it.
+    if (partner?.take(m)) return;
     mirror?.onCreate(m);
     telegram?.onDiscordCreate(m);
     void support?.onMessage(m).catch((e) => log.error("support message failed", errInfo(e)));

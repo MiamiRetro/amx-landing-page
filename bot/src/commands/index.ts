@@ -14,6 +14,7 @@ import { log, errInfo } from "../log.js";
 import type { GroupIndex } from "../mirror/groups.js";
 import type { Mirror } from "../mirror/mirror.js";
 import type { LanguageRoles } from "../roles.js";
+import { postLinkCards } from "../verify/link-card.js";
 import type { VerifyService } from "../verify/service.js";
 import type { VipTracker } from "../vip/tracker.js";
 import { applyFlagship, ICONS, LABELS, type FlagshipState } from "../flagship.js";
@@ -93,7 +94,13 @@ export const commandDefinitions = [
       s.setName("member").setDescription("Every exchange UID a member has linked")
         .addUserOption((o) => o.setName("member").setDescription("Member").setRequired(true)),
     )
-    .addSubcommand((s) => s.setName("missing").setDescription("Verified members with no exchange UID on file (their trading counts for nothing)")),
+    .addSubcommand((s) => s.setName("missing").setDescription("Verified members with no exchange UID on file (their trading counts for nothing)"))
+    .addSubcommand((s) => s.setName("link-card").setDescription("Post and pin the opt-in Link my UID card in every language's general")),
+  // Handled in index.ts: it answers with a popup, which can't follow the deferred reply every other command starts with.
+  new SlashCommandBuilder()
+    .setName("link")
+    .setDescription("Link your exchange UID to your Discord account")
+    .setDMPermission(false),
   new SlashCommandBuilder()
     .setName("language")
     .setDescription("Move a member to another language (members pick once, in the picker)")
@@ -327,6 +334,16 @@ async function uidCommand(i: ChatInputCommandInteraction, d: CommandDeps): Promi
       shown.map((m) => `<@${m.id}>`).join(" "),
       missing.length > shown.length ? `-# …and ${missing.length - shown.length} more` : "",
     ].join("\n");
+  }
+
+  if (i.options.getSubcommand() === "link-card") {
+    const { posted, unpinned } = await postLinkCards(d);
+    const missed = LANGS.filter((l) => !posted.includes(l));
+    return [
+      `Posted the link card in ${posted.length} languages.`,
+      missed.length ? `Not posted: ${missed.join(", ")}.` : "",
+      unpinned.length ? `Posted but not pinned: ${unpinned.join(", ")}. The bot may need the Pin Messages permission there.` : "",
+    ].filter(Boolean).join("\n");
   }
 
   const exchange = i.options.getString("exchange", true);

@@ -261,7 +261,7 @@ async function main() {
     if (verify) {
       const v = verify, r = roles;
       const uidsOf = (userId: string) => db.uidsOf(guildId, userId);
-      if (i.isButton() && i.customId === VERIFY_BUTTON) {
+      if ((i.isButton() && i.customId === VERIFY_BUTTON) || (i.isChatInputCommand() && i.commandName === "link")) {
         return void handleVerifyButton(i, { verify: v, roles: r, funnel, uidsOf }).catch((e) => log.error("verify button failed", errInfo(e)));
       }
       if (i.isButton() && i.customId === VERIFY_ADD_BUTTON) {

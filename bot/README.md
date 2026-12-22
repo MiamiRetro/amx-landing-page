@@ -83,6 +83,8 @@ Slash commands (Administrator only):
 | `/mirror pause` · `resume` | Kill switch |
 | `/glossary add term note` · `remove` · `list` | Terms never translated (brand names, slang to keep) |
 | `/uid check exchange uid` · `/uid status` | Ask an exchange whether a UID is one of our referrals, and which exchanges are live. Grants nothing, stores nothing. Needs Manage Server |
+| `/uid link-card` | Posts and pins the opt-in **Link my UID** card in every language's general, replacing the last one. Needs Manage Server |
+| `/link` | Anyone: link an exchange UID, or see the ones on file |
 | `/language` | Anyone: choose the language you read the community in. The bot gives the matching language role |
 
 Pages the bot posts, each re-run replacing its own earlier messages (`--preview` / `--test` posts to a hidden ops channel first):

@@ -13,6 +13,7 @@ import {
   TextInputBuilder,
   TextInputStyle,
   type ButtonInteraction,
+  type ChatInputCommandInteraction,
   type GuildMember,
   type ModalSubmitInteraction,
   type TextChannel,
@@ -312,18 +313,29 @@ export function linkedUidsCard(uids: Pick<MemberUid, "exchange" | "uid">[], lead
   };
 }
 
-export async function handleVerifyButton(i: ButtonInteraction, deps: { verify: VerifyService; roles: LanguageRoles; funnel?: Funnel; uidsOf?: (userId: string) => Promise<MemberUid[]> }) {
+/** The welcome perk's claim button for a linked member, or nothing. */
+type RewardRow = (userId: string) => Promise<ActionRowBuilder<ButtonBuilder>[]>;
+
+/** The Verify button, and `/link`, which opens the same thing from any channel. */
+export async function handleVerifyButton(i: ButtonInteraction | ChatInputCommandInteraction, deps: { verify: VerifyService; roles: LanguageRoles; funnel?: Funnel; uidsOf?: (userId: string) => Promise<MemberUid[]>; rewardRow?: RewardRow }) {
   if (!i.inCachedGuild()) return;
   const member = await i.guild.members.fetch(i.user.id);
-  // Members who are already in get their UIDs on file and a way to add more,
-  // never the first-time form, which would overwrite their record.
+  // Members who are already in never get the first-time form, which would
+  // overwrite their record. With nothing on file they go straight to the link
+  // form; otherwise they see their UIDs and a way to add more.
   if (deps.roles.isVerified(member)) {
     deps.funnel?.record(i.user.id, "uids_opened");
     const uids = await (deps.uidsOf?.(i.user.id) ?? Promise.resolve([])).catch((e) => {
       log.warn("load member uids failed", errInfo(e));
       return [] as MemberUid[];
     });
-    await i.reply({ ...linkedUidsCard(uids), flags: MessageFlags.Ephemeral });
+    if (!uids.length && deps.verify.exchanges.length) {
+      await i.showModal(verifyModal(deps.verify.exchanges, true));
+      return;
+    }
+    const card = linkedUidsCard(uids);
+    const extra = uids.length ? ((await deps.rewardRow?.(i.user.id)) ?? []) : [];
+    await i.reply({ ...card, components: [...card.components, ...extra], flags: MessageFlags.Ephemeral });
     return;
   }
   deps.funnel?.record(i.user.id, "verify_opened");
@@ -342,6 +354,7 @@ type SubmitDeps = {
   funnel?: Funnel;
   /** The help-desk channel id for a language, so a reply can send the member straight there. */
   helpDeskId?: (lang: Lang) => Promise<string | null>;
+  rewardRow?: RewardRow;
 };
 
 export async function handleVerifySubmit(i: ModalSubmitInteraction, deps: SubmitDeps) {
@@ -399,7 +412,8 @@ export async function handleAddUidSubmit(i: ModalSubmitInteraction, deps: Submit
     const name = label(res.exchange);
     if (res.outcome === "verified") {
       const uids = await deps.uidsOf(i.user.id).catch(() => [] as MemberUid[]);
-      await i.editReply(linkedUidsCard(uids, `## Added\nYour ${name} UID checked out and now counts toward your VIP tier and competitions.\n`));
+      const card = linkedUidsCard(uids, `## Added\nYour ${name} UID checked out and now counts toward your VIP tier, competitions and member giveaways.\n`);
+      await i.editReply({ ...card, components: [...((await deps.rewardRow?.(i.user.id)) ?? []), ...card.components] });
       return;
     }
     if (res.outcome === "already_yours") {
@@ -422,7 +436,7 @@ export async function handleAddUidSubmit(i: ModalSubmitInteraction, deps: Submit
       });
       return;
     }
-    await i.editReply(await reply(res, member, deps));
+    await i.editReply(await reply(res, member, deps, true));
   } catch (e) {
     log.error("add uid submit failed", errInfo(e));
     await i.editReply("Something broke on our side. Try again in a minute, and tell us in help-desk if it keeps happening.").catch(() => {});
@@ -440,7 +454,7 @@ async function helpDeskRow(member: GuildMember, deps: Pick<SubmitDeps, "roles" |
   ];
 }
 
-async function reply(res: Awaited<ReturnType<VerifyService["verify"]>>, member: GuildMember, deps: SubmitDeps) {
+async function reply(res: Awaited<ReturnType<VerifyService["verify"]>>, member: GuildMember, deps: SubmitDeps, linking = false) {
   const label = res.exchange.charAt(0).toUpperCase() + res.exchange.slice(1);
   switch (res.outcome) {
     case "verified": {
@@ -456,6 +470,7 @@ async function reply(res: Awaited<ReturnType<VerifyService["verify"]>>, member: 
           "",
           "Say hello in general.",
         ].join("\n"),
+        components: (await deps.rewardRow?.(member.id)) ?? [],
       };
     }
     case "already_member":
@@ -499,9 +514,11 @@ async function reply(res: Awaited<ReturnType<VerifyService["verify"]>>, member: 
           "",
           "**The UID is wrong, or it's a sub-account.** Check it in your exchange profile and paste it again. Use your **main account** UID: sub-account UIDs can't be verified. It is the account number, not your username or email.",
           "",
-          `**The account was not opened through our link.** The server only opens for accounts that signed up under BLKBöX. If you already had a ${label} account, or you signed up somewhere else, it will not show up for us and we cannot let you in on it.`,
+          linking
+            ? `**The account was not opened through our link.** Only accounts that signed up under BLKBöX can be linked. Your access here doesn't change.`
+            : `**The account was not opened through our link.** The server only opens for accounts that signed up under BLKBöX. If you already had a ${label} account, or you signed up somewhere else, it will not show up for us and we cannot let you in on it.`,
           "",
-          "**Fastest fix: open a Blofin account through the first button below.** No ID check, about two minutes, and you can keep using your other account too. Then come back and verify the new Blofin UID.",
+          "**Fastest fix: open a Blofin account through the first button below.** No ID check, about two minutes, and you can keep using your other account too. Then come back and add the new Blofin UID.",
           "",
           "If you think this is a mistake, ask in help-desk and we will look it up with you.",
         ].join("\n"),

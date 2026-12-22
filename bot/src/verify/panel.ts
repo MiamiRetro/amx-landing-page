@@ -313,8 +313,11 @@ export function linkedUidsCard(uids: Pick<MemberUid, "exchange" | "uid">[], lead
   };
 }
 
+/** The welcome perk's claim button for a linked member, or nothing. */
+type RewardRow = (userId: string) => Promise<ActionRowBuilder<ButtonBuilder>[]>;
+
 /** The Verify button, and `/link`, which opens the same thing from any channel. */
-export async function handleVerifyButton(i: ButtonInteraction | ChatInputCommandInteraction, deps: { verify: VerifyService; roles: LanguageRoles; funnel?: Funnel; uidsOf?: (userId: string) => Promise<MemberUid[]> }) {
+export async function handleVerifyButton(i: ButtonInteraction | ChatInputCommandInteraction, deps: { verify: VerifyService; roles: LanguageRoles; funnel?: Funnel; uidsOf?: (userId: string) => Promise<MemberUid[]>; rewardRow?: RewardRow }) {
   if (!i.inCachedGuild()) return;
   const member = await i.guild.members.fetch(i.user.id);
   // Members who are already in never get the first-time form, which would
@@ -330,7 +333,9 @@ export async function handleVerifyButton(i: ButtonInteraction | ChatInputCommand
       await i.showModal(verifyModal(deps.verify.exchanges, true));
       return;
     }
-    await i.reply({ ...linkedUidsCard(uids), flags: MessageFlags.Ephemeral });
+    const card = linkedUidsCard(uids);
+    const extra = uids.length ? ((await deps.rewardRow?.(i.user.id)) ?? []) : [];
+    await i.reply({ ...card, components: [...card.components, ...extra], flags: MessageFlags.Ephemeral });
     return;
   }
   deps.funnel?.record(i.user.id, "verify_opened");
@@ -349,6 +354,7 @@ type SubmitDeps = {
   funnel?: Funnel;
   /** The help-desk channel id for a language, so a reply can send the member straight there. */
   helpDeskId?: (lang: Lang) => Promise<string | null>;
+  rewardRow?: RewardRow;
 };
 
 export async function handleVerifySubmit(i: ModalSubmitInteraction, deps: SubmitDeps) {
@@ -406,7 +412,8 @@ export async function handleAddUidSubmit(i: ModalSubmitInteraction, deps: Submit
     const name = label(res.exchange);
     if (res.outcome === "verified") {
       const uids = await deps.uidsOf(i.user.id).catch(() => [] as MemberUid[]);
-      await i.editReply(linkedUidsCard(uids, `## Added\nYour ${name} UID checked out and now counts toward your VIP tier and competitions.\n`));
+      const card = linkedUidsCard(uids, `## Added\nYour ${name} UID checked out and now counts toward your VIP tier, competitions and member giveaways.\n`);
+      await i.editReply({ ...card, components: [...((await deps.rewardRow?.(i.user.id)) ?? []), ...card.components] });
       return;
     }
     if (res.outcome === "already_yours") {
@@ -463,6 +470,7 @@ async function reply(res: Awaited<ReturnType<VerifyService["verify"]>>, member: 
           "",
           "Say hello in general.",
         ].join("\n"),
+        components: (await deps.rewardRow?.(member.id)) ?? [],
       };
     }
     case "already_member":

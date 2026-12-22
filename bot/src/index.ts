@@ -10,6 +10,8 @@ import { remapForTarget } from "./mirror/render.js";
 import { Semaphore } from "./mirror/queue.js";
 import { Funnel, InviteTracker } from "./funnel.js";
 import { handleWaitlistButton, handleWaitlistSubmit, WAITLIST_BUTTON, WAITLIST_MODAL } from "./waitlist.js";
+import { Giveaways } from "./rewards/giveaway.js";
+import { PERK_CLAIM, PERK_DONE, PERK_MODAL, WelcomePerk } from "./rewards/perk.js";
 import { LanguageRoles } from "./roles.js";
 import { parseHosts, VerifyNudge } from "./nudge.js";
 import { ImageGate } from "./image-gate.js";
@@ -70,6 +72,8 @@ async function main() {
   let roles: LanguageRoles | null = null;
   let nudge: VerifyNudge | null = null;
   let gate: ImageGate | null = null;
+  let giveaways: Giveaways | null = null;
+  let perk: WelcomePerk | null = null;
   let partner: PartnerLimit | null = null;
   let verify: VerifyService | null = null;
   let vip: VipTracker | null = null;
@@ -104,6 +108,9 @@ async function main() {
       if (process.env.WEEKLY_TIP?.trim() !== "off") new WeeklyTip(guild, db, groups).start();
       // Unverified members get steered to the Verify button in general (JT, 5 Nov). VERIFY_NUDGE=off turns it off.
       if (process.env.VERIFY_NUDGE?.trim() !== "off") nudge = new VerifyNudge({ guild, db, groups, roles, funnel, hosts: parseHosts(process.env.VERIFY_NUDGE_HOSTS) });
+      // Rewards for members with a linked UID. Both idle until an admin starts them (JT, 22 Dec).
+      giveaways = new Giveaways({ guild, db, groups, roles });
+      perk = new WelcomePerk(guild, db);
       // Unverified members' pictures in general: trading charts stay, the rest goes; both get a Verify card (JT, 8 Nov).
       if (process.env.ANTHROPIC_API_KEY && process.env.IMAGE_GATE?.trim() !== "off") {
         const mm = mirror;
@@ -258,24 +265,34 @@ async function main() {
     if (i.isModalSubmit() && i.customId === WAITLIST_MODAL) {
       return void handleWaitlistSubmit(i, { funnel }).catch((e) => log.error("waitlist submit failed", errInfo(e)));
     }
+    if (perk && i.isButton() && (i.customId === PERK_CLAIM || i.customId.startsWith(PERK_DONE))) {
+      return void (i.customId === PERK_CLAIM ? perk.onClaim(i) : perk.onDone(i)).catch((e) => log.error("perk button failed", errInfo(e)));
+    }
+    if (perk && i.isModalSubmit() && i.customId === PERK_MODAL) {
+      return void perk.onSubmit(i).catch((e) => {
+        log.error("perk claim failed", errInfo(e));
+        void i.editReply("Something broke on our side. Try again in a minute, and tell us in help-desk if it keeps happening.").catch(() => {});
+      });
+    }
     if (verify) {
       const v = verify, r = roles;
       const uidsOf = (userId: string) => db.uidsOf(guildId, userId);
+      const rewardRow = async (userId: string) => (await perk?.row(userId)) ?? [];
       if ((i.isButton() && i.customId === VERIFY_BUTTON) || (i.isChatInputCommand() && i.commandName === "link")) {
-        return void handleVerifyButton(i, { verify: v, roles: r, funnel, uidsOf }).catch((e) => log.error("verify button failed", errInfo(e)));
+        return void handleVerifyButton(i, { verify: v, roles: r, funnel, uidsOf, rewardRow }).catch((e) => log.error("verify button failed", errInfo(e)));
       }
       if (i.isButton() && i.customId === VERIFY_ADD_BUTTON) {
         return void handleAddUidButton(i, { verify: v, roles: r }).catch((e) => log.error("add uid button failed", errInfo(e)));
       }
       if (i.isModalSubmit() && i.customId === VERIFY_ADD_MODAL) {
-        return void handleAddUidSubmit(i, { verify: v, roles: r, memberRoleId: r.memberRoleId(), funnel, uidsOf, helpDeskId: (lang) => db.getSetting(guildId, `support_channel:${lang}`) }).catch((e) => log.error("add uid modal failed", errInfo(e)));
+        return void handleAddUidSubmit(i, { verify: v, roles: r, memberRoleId: r.memberRoleId(), funnel, rewardRow, uidsOf, helpDeskId: (lang) => db.getSetting(guildId, `support_channel:${lang}`) }).catch((e) => log.error("add uid modal failed", errInfo(e)));
       }
       if (i.isModalSubmit() && i.customId === VERIFY_MODAL) {
-        return void handleVerifySubmit(i, { verify: v, roles: r, memberRoleId: r.memberRoleId(), funnel, helpDeskId: (lang) => db.getSetting(guildId, `support_channel:${lang}`) }).catch((e) => log.error("verify modal failed", errInfo(e)));
+        return void handleVerifySubmit(i, { verify: v, roles: r, memberRoleId: r.memberRoleId(), funnel, rewardRow, helpDeskId: (lang) => db.getSetting(guildId, `support_channel:${lang}`) }).catch((e) => log.error("verify modal failed", errInfo(e)));
       }
     }
     if (!i.isChatInputCommand()) return;
-    void handleCommand(i, { guild: mirror.guild, db, groups, mirror, providerId: primary.id, roles, verify, vip: vip!, funnel, live });
+    void handleCommand(i, { guild: mirror.guild, db, groups, mirror, providerId: primary.id, roles, verify, vip: vip!, funnel, live, giveaways, perk });
   });
   client.on(Events.GuildMemberUpdate, (before, after) => {
     if (after.guild.id !== guildId) return;

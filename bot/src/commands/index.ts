@@ -13,6 +13,8 @@ import { buildOverwrites } from "../lib/layout.js";
 import { log, errInfo } from "../log.js";
 import type { GroupIndex } from "../mirror/groups.js";
 import type { Mirror } from "../mirror/mirror.js";
+import type { Giveaways } from "../rewards/giveaway.js";
+import type { WelcomePerk } from "../rewards/perk.js";
 import type { LanguageRoles } from "../roles.js";
 import { postLinkCards } from "../verify/link-card.js";
 import type { VerifyService } from "../verify/service.js";
@@ -125,6 +127,35 @@ export const commandDefinitions = [
         .addChannelOption((o) => o.setName("channel").setDescription("Staff-only channel").addChannelTypes(ChannelType.GuildText).setRequired(true)),
     ),
   new SlashCommandBuilder()
+    .setName("giveaway")
+    .setDescription("Giveaways for members with a linked exchange UID")
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false)
+    .addSubcommand((s) =>
+      s.setName("start").setDescription("Post a giveaway in every language's announcements")
+        .addStringOption((o) => o.setName("prize").setDescription("Shown as typed, e.g. AirPods Pro").setMaxLength(100).setRequired(true))
+        .addIntegerOption((o) => o.setName("days").setDescription("Days until it closes").setMinValue(1).setMaxValue(60).setRequired(true))
+        .addIntegerOption((o) => o.setName("winners").setDescription("How many winners").setMinValue(1).setMaxValue(20).setRequired(true))
+        .addStringOption((o) => o.setName("rules").setDescription("Small print or a link to the rules, shown as typed").setMaxLength(300)),
+    )
+    .addSubcommand((s) => s.setName("status").setDescription("What's running and how many members are eligible"))
+    .addSubcommand((s) => s.setName("draw").setDescription("After it closes: pick the winners. Only you see them"))
+    .addSubcommand((s) => s.setName("redraw").setDescription("Swap out one winner").addUserOption((o) => o.setName("member").setDescription("The winner to replace").setRequired(true)))
+    .addSubcommand((s) => s.setName("publish").setDescription("Announce the winners in every language"))
+    .addSubcommand((s) => s.setName("cancel").setDescription("Drop the running giveaway")),
+  new SlashCommandBuilder()
+    .setName("perk")
+    .setDescription("Welcome perk: indicator access for members who link a UID")
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false)
+    .addSubcommand((s) =>
+      s.setName("on").setDescription("Turn it on, or change it")
+        .addIntegerOption((o) => o.setName("days").setDescription("Days of indicator access").setMinValue(1).setMaxValue(365).setRequired(true))
+        .addChannelOption((o) => o.setName("channel").setDescription("Staff-only channel for claims").addChannelTypes(ChannelType.GuildText).setRequired(true)),
+    )
+    .addSubcommand((s) => s.setName("off").setDescription("Stop new claims"))
+    .addSubcommand((s) => s.setName("pending").setDescription("Claims still waiting for access")),
+  new SlashCommandBuilder()
     .setName("funnel")
     .setDescription("Onboarding funnel: joined → picked a language → opened verify → verified")
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
@@ -185,6 +216,8 @@ export interface CommandDeps {
   vip: VipTracker;
   funnel: Funnel;
   live: LiveAnnouncer | null;
+  giveaways: Giveaways | null;
+  perk: WelcomePerk | null;
 }
 
 export async function handleCommand(i: ChatInputCommandInteraction, d: CommandDeps) {
@@ -199,6 +232,8 @@ export async function handleCommand(i: ChatInputCommandInteraction, d: CommandDe
       : i.commandName === "flagship" ? await flagshipCommand(i, d)
       : i.commandName === "funnel" ? await funnelCommand(i, d)
       : i.commandName === "live" ? await liveCommand(i, d)
+      : i.commandName === "giveaway" ? await giveawayCommand(i, d)
+      : i.commandName === "perk" ? await perkCommand(i, d)
       : await glossaryCommand(i, d);
     await i.editReply(text.slice(0, 1900));
   } catch (e) {
@@ -337,7 +372,7 @@ async function uidCommand(i: ChatInputCommandInteraction, d: CommandDeps): Promi
   }
 
   if (i.options.getSubcommand() === "link-card") {
-    const { posted, unpinned } = await postLinkCards(d);
+    const { posted, unpinned } = await postLinkCards({ ...d, perkDays: (await d.perk?.config())?.days });
     const missed = LANGS.filter((l) => !posted.includes(l));
     return [
       `Posted the link card in ${posted.length} languages.`,
@@ -365,6 +400,29 @@ async function uidCommand(i: ChatInputCommandInteraction, d: CommandDeps): Promi
   } catch (e) {
     const body = e instanceof ProviderError && e.body ? `\n-# ${e.body.slice(0, 300)}` : "";
     return `\u26a0\ufe0f ${EXCHANGE_LABELS[exchange]} could not answer: ${e instanceof Error ? e.message : String(e)}${body}`;
+  }
+}
+
+async function giveawayCommand(i: ChatInputCommandInteraction, d: CommandDeps): Promise<string> {
+  const g = d.giveaways;
+  if (!g) return "Still starting up. Try again in a minute.";
+  const o = i.options;
+  switch (o.getSubcommand()) {
+    case "start": return g.start({ prize: o.getString("prize", true), days: o.getInteger("days", true), winners: o.getInteger("winners", true), rules: o.getString("rules") });
+    case "draw": return g.draw();
+    case "redraw": return g.redraw(o.getUser("member", true).id);
+    case "publish": return g.publish();
+    case "cancel": return g.cancel();
+    default: return g.status();
+  }
+}
+
+async function perkCommand(i: ChatInputCommandInteraction, d: CommandDeps): Promise<string> {
+  if (!d.perk) return "Still starting up. Try again in a minute.";
+  switch (i.options.getSubcommand()) {
+    case "on": return d.perk.on(i.options.getInteger("days", true), i.options.getChannel("channel", true).id);
+    case "off": return d.perk.off();
+    default: return d.perk.pending();
   }
 }
 

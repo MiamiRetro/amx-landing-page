@@ -210,11 +210,11 @@ export class Db {
     return (r.data as MemberUid[] | null) ?? [];
   }
 
-  /** Everyone in this guild with at least one UID on file. */
-  async usersWithUids(guildId: string): Promise<Set<string>> {
+  /** Everyone in this guild with at least one UID on file, or on file by `before`. */
+  async usersWithUids(guildId: string, before = new Date()): Promise<Set<string>> {
     const out = new Set<string>();
     for (let from = 0; ; from += 1000) {
-      const r = await this.sb.from("member_uids").select("discord_user_id").eq("guild_id", guildId).range(from, from + 999);
+      const r = await this.sb.from("member_uids").select("discord_user_id").eq("guild_id", guildId).lte("added_at", before.toISOString()).order("exchange").order("uid").range(from, from + 999);
       if (r.error) throw new Error(`users with uids: ${r.error.message}`);
       for (const row of r.data ?? []) out.add((row as { discord_user_id: string }).discord_user_id);
       if ((r.data ?? []).length < 1000) return out;

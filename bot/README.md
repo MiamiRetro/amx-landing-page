@@ -84,6 +84,8 @@ Slash commands (Administrator only):
 | `/glossary add term note` · `remove` · `list` | Terms never translated (brand names, slang to keep) |
 | `/uid check exchange uid` · `/uid status` | Ask an exchange whether a UID is one of our referrals, and which exchanges are live. Grants nothing, stores nothing. Needs Manage Server |
 | `/uid link-card` | Posts and pins the opt-in **Link my UID** card in every language's general, replacing the last one. Needs Manage Server |
+| `/giveaway start` · `status` · `draw` · `redraw` · `publish` · `cancel` | Giveaways for members with a linked UID, one entry each. Every step is run by hand. Administrator only |
+| `/perk on days channel` · `off` · `pending` | Welcome perk: linked members claim indicator access once, and claims queue in a staff channel for someone to grant on TradingView. Administrator only |
 | `/link` | Anyone: link an exchange UID, or see the ones on file |
 | `/language` | Anyone: choose the language you read the community in. The bot gives the matching language role |
 

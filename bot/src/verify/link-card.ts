@@ -3,6 +3,7 @@ import { LANGS, type Lang } from "../config.js";
 import type { Db } from "../db/index.js";
 import { errInfo, log } from "../log.js";
 import type { GroupIndex } from "../mirror/groups.js";
+import { fill, PERK_LINE } from "../rewards/copy.js";
 import { VERIFY_BUTTON } from "./panel.js";
 
 /**
@@ -106,10 +107,13 @@ export const LINK_CARD: Record<Lang, Copy> = {
   },
 };
 
-export function linkCard(lang: Lang, help: string) {
+/** `perkDays` adds the welcome perk line while that offer is on. */
+export function linkCard(lang: Lang, help: string, perkDays?: number) {
   const t = LINK_CARD[lang];
+  const [why, how, note] = t.body;
+  const perk = perkDays ? [fill(PERK_LINE[lang], { days: String(perkDays) })] : [];
   return {
-    content: [`## ${t.title}`, ...t.body].join("\n\n").replaceAll("{help}", help),
+    content: [`## ${t.title}`, why, ...perk, how, note].join("\n\n").replaceAll("{help}", help),
     // The same button as every Verify panel: members get the link form, anyone not verified yet gets the first-time one.
     components: [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(VERIFY_BUTTON).setStyle(ButtonStyle.Primary).setLabel(t.button).setEmoji("🔑"))],
   };
@@ -118,7 +122,7 @@ export function linkCard(lang: Lang, help: string) {
 const msgKey = (lang: Lang) => `link_card:msg:${lang}`;
 
 /** Posts and pins the card in every language's general, replacing the last one. Pings nobody. */
-export async function postLinkCards(o: { guild: Guild; db: Db; groups: GroupIndex }): Promise<{ posted: Lang[]; unpinned: Lang[] }> {
+export async function postLinkCards(o: { guild: Guild; db: Db; groups: GroupIndex; perkDays?: number }): Promise<{ posted: Lang[]; unpinned: Lang[] }> {
   const general = o.groups.groups.find((g) => g.name.toLowerCase() === "general");
   if (!general) throw new Error("no general channels are linked");
   const posted: Lang[] = [];
@@ -128,7 +132,7 @@ export async function postLinkCards(o: { guild: Guild; db: Db; groups: GroupInde
     const ch = id ? await o.guild.channels.fetch(id).catch(() => null) : null;
     if (ch?.type !== ChannelType.GuildText) continue;
     const helpId = (await o.db.getSetting(o.guild.id, `support_channel:${lang}`)) ?? (await o.db.getSetting(o.guild.id, "support_channel:en"));
-    const sent = await ch.send({ ...linkCard(lang, helpId ? `<#${helpId}>` : "help-desk"), allowedMentions: { parse: [] } })
+    const sent = await ch.send({ ...linkCard(lang, helpId ? `<#${helpId}>` : "help-desk", o.perkDays), allowedMentions: { parse: [] } })
       .catch((e) => { log.warn("link card send failed", { lang, ...errInfo(e) }); return null; });
     if (!sent) continue;
     await sent.pin().catch((e) => { unpinned.push(lang); log.warn("link card pin failed", { lang, ...errInfo(e) }); });
